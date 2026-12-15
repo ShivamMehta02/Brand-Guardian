@@ -1,78 +1,91 @@
+import re
+
 import pytest
+from pydantic import ValidationError
+
+from app.models import ComplianceReport
+from app.utils.report_schema import (
+    calculate_compliance_score,
+    create_compliance_report,
+    determine_compliance_status,
+    generate_report_id,
+)
 
 pytestmark = pytest.mark.unit
 
 
-class ComplianceReport:
-    """Schema validator for compliance reports."""
+class TestScore:
+    def test_no_issues_scores_100(self):
+        assert calculate_compliance_score([]) == 100.0
 
-    @staticmethod
-    def validate(data):
-        schema = {
-            "compliance_status": str,
-            "findings": list,
-            "risk_score": (int, float),
-            "recommendations": list,
-            "report_id": str,
-            "timestamp": str,
-        }
+    @pytest.mark.parametrize(
+        ("severity", "expected"),
+        [("critical", 75), ("high", 85), ("medium", 92), ("low", 98), ("unknown", 100)],
+    )
+    def test_deduction_per_severity(self, make_issue, severity, expected):
+        assert calculate_compliance_score([make_issue(severity)]) == expected
 
-        for key, expected_type in schema.items():
-            if key not in data:
-                raise ValueError(f"Missing required field: {key}")
-            if not isinstance(data[key], expected_type):
-                raise TypeError(f"{key} must be {expected_type}, got {type(data[key])}")
+    def test_severity_is_case_insensitive(self, make_issue):
+        assert calculate_compliance_score([make_issue("HIGH")]) == 85
 
-        if data["risk_score"] < 0 or data["risk_score"] > 1:
-            raise ValueError("risk_score must be between 0 and 1")
+    def test_deductions_add_up(self, make_issue):
+        issues = [make_issue("high"), make_issue("medium"), make_issue("low")]
+        assert calculate_compliance_score(issues) == 75
 
-        return True
+    def test_score_never_goes_below_zero(self, make_issue):
+        assert calculate_compliance_score([make_issue("critical")] * 5) == 0
 
 
-class TestReportSchema:
-    def test_valid_report_schema(self, mock_llm_response):
-        """Test valid compliance report passes schema validation."""
-        assert ComplianceReport.validate(mock_llm_response) is True
+class TestStatus:
+    @pytest.mark.parametrize(
+        ("score", "expected"),
+        [
+            (100, "compliant"),
+            (85, "compliant"),
+            (84.9, "needs_review"),
+            (70, "needs_review"),
+            (69.9, "non_compliant"),
+            (0, "non_compliant"),
+        ],
+    )
+    def test_thresholds(self, score, expected):
+        assert determine_compliance_status(score, []) == expected
 
-    def test_missing_required_field(self, mock_llm_response):
-        """Test report with missing required field raises error."""
-        incomplete = {k: v for k, v in mock_llm_response.items() if k != "compliance_status"}
-        with pytest.raises(ValueError, match="Missing required field"):
-            ComplianceReport.validate(incomplete)
+    def test_any_critical_issue_is_non_compliant(self, make_issue):
+        assert determine_compliance_status(100, [make_issue("critical")]) == "non_compliant"
 
-    def test_invalid_risk_score_negative(self, mock_llm_response):
-        """Test invalid risk score (negative)."""
-        mock_llm_response["risk_score"] = -0.5
-        with pytest.raises(ValueError, match="risk_score must be between 0 and 1"):
-            ComplianceReport.validate(mock_llm_response)
 
-    def test_invalid_risk_score_above_one(self, mock_llm_response):
-        """Test invalid risk score (> 1)."""
-        mock_llm_response["risk_score"] = 1.5
-        with pytest.raises(ValueError, match="risk_score must be between 0 and 1"):
-            ComplianceReport.validate(mock_llm_response)
+class TestReport:
+    def test_report_id_format_and_uniqueness(self):
+        first, second = generate_report_id(), generate_report_id()
+        assert re.fullmatch(r"report_\d{8}_[0-9a-f]{8}", first)
+        assert first != second
 
-    def test_wrong_type_findings(self, mock_llm_response):
-        """Test invalid findings type."""
-        mock_llm_response["findings"] = "not a list"
-        with pytest.raises(TypeError):
-            ComplianceReport.validate(mock_llm_response)
+    def test_report_fields(self, make_issue):
+        issues = [make_issue("critical"), make_issue("medium")]
+        report = create_compliance_report(transcript_id="tx_1", issues=issues)
+        assert report.transcript_id == "tx_1"
+        assert report.document_id is None
+        assert report.overall_compliance_score == 67
+        assert report.overall_status == "non_compliant"
+        assert report.total_issues == 2
+        assert report.critical_issues == 1
+        assert set(report.analysis_metadata) == {"generated_at", "analysis_version"}
 
-    @pytest.mark.parametrize("status", ["COMPLIANT", "NON_COMPLIANT", "PARTIAL"])
-    def test_compliance_statuses(self, mock_llm_response, status):
-        """Test various compliance statuses."""
-        mock_llm_response["compliance_status"] = status
-        assert ComplianceReport.validate(mock_llm_response) is True
+    def test_no_issues_argument(self):
+        report = create_compliance_report()
+        assert report.issues_found == []
+        assert report.overall_status == "compliant"
 
-    def test_empty_findings_allowed(self, mock_llm_response):
-        """Test report with empty findings list."""
-        mock_llm_response["findings"] = []
-        assert ComplianceReport.validate(mock_llm_response) is True
+    def test_report_model_requires_score(self):
+        with pytest.raises(ValidationError):
+            ComplianceReport(
+                report_id="r",
+                overall_status="compliant",
+                total_issues=0,
+                critical_issues=0,
+            )
 
-    def test_risk_score_boundaries(self, mock_llm_response):
-        """Test risk score at boundaries."""
-        mock_llm_response["risk_score"] = 0
-        assert ComplianceReport.validate(mock_llm_response) is True
-
-        mock_llm_response["risk_score"] = 1
-        assert ComplianceReport.validate(mock_llm_response) is True
+    def test_report_round_trips_through_json(self, make_issue):
+        report = create_compliance_report(issues=[make_issue("low")])
+        assert ComplianceReport.model_validate_json(report.model_dump_json()) == report

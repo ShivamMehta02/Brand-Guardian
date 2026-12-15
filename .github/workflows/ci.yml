@@ -50,7 +50,7 @@ jobs:
           AZURE_SEARCH_KEY: test-key-${{ github.run_id }}
           LANGSMITH_API_KEY: test-key-${{ github.run_id }}
           APPINSIGHTS_INSTRUMENTATION_KEY: test-key-${{ github.run_id }}
-        run: pytest tests/integration -v --tb=short --cov=app --cov-append --cov-report=term-missing --cov-report=html
+        run: pytest tests/integration -v --tb=short --cov=app --cov-append --cov-report=term-missing --cov-report=html --cov-fail-under=95
 
       - name: Upload coverage report
         if: always()

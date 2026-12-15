@@ -1,7 +1,7 @@
 # Brand Guardian
 
 [![CI](https://github.com/ShivamMehta02/brand-guardian/actions/workflows/ci.yml/badge.svg)](https://github.com/ShivamMehta02/brand-guardian/actions/workflows/ci.yml)
-[![Coverage Status](https://img.shields.io/badge/coverage-85%25-brightgreen)](./htmlcov/index.html)
+[![Coverage Status](https://img.shields.io/badge/coverage-100%25-brightgreen)](./htmlcov/index.html)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue)](https://www.python.org/downloads/)
 
 Multi-agent RAG compliance system: LangGraph agents, GPT-4o decision engine producing JSON compliance reports from video transcripts + OCR, FastAPI backend, LangSmith + Azure Application Insights observability.

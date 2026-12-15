@@ -1,130 +1,101 @@
+import asyncio
+
 import pytest
+
+from app.agents.compliance_agent import (
+    ComplianceAgent,
+    analyze_claims,
+    analyze_visual_elements,
+    generate_report,
+    parse_input,
+)
 
 pytestmark = pytest.mark.unit
 
 
-class AgentRouter:
-    """Route compliance analysis to appropriate agent."""
-
-    @staticmethod
-    def route(input_data):
-        if not input_data:
-            raise ValueError("Input data cannot be empty")
-
-        input_type = input_data.get("type", "").lower()
-        content_length = len(str(input_data.get("content", "")))
-
-        if input_type not in ["transcript", "document", "ocr"]:
-            raise ValueError(f"Unknown input type: {input_type}")
-
-        routing_map = {
-            "transcript": "speech_analysis_agent",
-            "document": "document_agent",
-            "ocr": "vision_agent",
-        }
-
-        agent = routing_map.get(input_type)
-
-        if content_length > 50000:
-            return {"agent": agent, "mode": "streaming"}
-        elif content_length > 10000:
-            return {"agent": agent, "mode": "batch"}
-        else:
-            return {"agent": agent, "mode": "direct"}
-
-    @staticmethod
-    def validate_input(data):
-        required_fields = ["type", "content"]
-        for field in required_fields:
-            if field not in data:
-                raise ValueError(f"Missing required field: {field}")
-        return True
+def make_state(text, input_type="transcript", **ids):
+    return {
+        "input_text": text,
+        "input_type": input_type,
+        "parsed_data": dict(ids),
+        "extracted_issues": [],
+        "report": None,
+    }
 
 
-class TestAgentRouting:
-    def test_route_transcript(self):
-        """Test routing transcript input."""
-        result = AgentRouter.route({"type": "transcript", "content": "Hello world"})
-        assert result["agent"] == "speech_analysis_agent"
-        assert result["mode"] == "direct"
+class TestParseInput:
+    def test_transcript_goes_to_transcript_parser(self):
+        parsed = parse_input(make_state("line one\nline two"))["parsed_data"]
+        assert len(parsed["segments"]) == 2
 
-    def test_route_document(self):
-        """Test routing document input."""
-        result = AgentRouter.route({"type": "document", "content": "Policy"})
-        assert result["agent"] == "document_agent"
-        assert result["mode"] == "direct"
+    def test_ocr_goes_to_ocr_parser(self):
+        parsed = parse_input(make_state("LINE ONE\nline two", "ocr"))["parsed_data"]
+        assert parsed["lines"] == ["LINE ONE", "line two"]
 
-    def test_route_ocr(self):
-        """Test routing OCR input."""
-        result = AgentRouter.route({"type": "ocr", "content": "OCR"})
-        assert result["agent"] == "vision_agent"
-        assert result["mode"] == "direct"
+    def test_unknown_type_parses_nothing(self):
+        assert parse_input(make_state("text", "audio"))["parsed_data"] == {}
 
-    def test_route_case_insensitive(self):
-        """Test routing is case-insensitive."""
-        result = AgentRouter.route({"type": "TRANSCRIPT", "content": "test"})
-        assert result["agent"] == "speech_analysis_agent"
+    def test_keeps_request_ids(self):
+        state = parse_input(make_state("text", transcript_id="tx_1", document_id=None))
+        assert state["parsed_data"]["transcript_id"] == "tx_1"
 
-        result = AgentRouter.route({"type": "DocUmEnT", "content": "test"})
-        assert result["agent"] == "document_agent"
 
-    def test_route_batch_mode_large_content(self):
-        """Test batch mode for large content."""
-        large_content = "x" * 15000
-        result = AgentRouter.route({"type": "transcript", "content": large_content})
-        assert result["mode"] == "batch"
-
-    def test_route_streaming_mode_very_large_content(self):
-        """Test streaming mode for very large content."""
-        huge_content = "x" * 100000
-        result = AgentRouter.route({"type": "transcript", "content": huge_content})
-        assert result["mode"] == "streaming"
-
-    def test_route_empty_input_raises_error(self):
-        """Test empty input raises error."""
-        with pytest.raises(ValueError, match="Input data cannot be empty"):
-            AgentRouter.route({})
-
-    def test_route_unknown_type_raises_error(self):
-        """Test unknown input type raises error."""
-        with pytest.raises(ValueError, match="Unknown input type"):
-            AgentRouter.route({"type": "unknown", "content": "test"})
-
-    def test_validate_input_valid(self):
-        """Test valid input validation."""
-        data = {"type": "transcript", "content": "test content"}
-        assert AgentRouter.validate_input(data) is True
-
-    def test_validate_input_missing_type(self):
-        """Test validation fails without type."""
-        data = {"content": "test content"}
-        with pytest.raises(ValueError, match="Missing required field: type"):
-            AgentRouter.validate_input(data)
-
-    def test_validate_input_missing_content(self):
-        """Test validation fails without content."""
-        data = {"type": "transcript"}
-        with pytest.raises(ValueError, match="Missing required field: content"):
-            AgentRouter.validate_input(data)
-
+class TestClaimsStep:
     @pytest.mark.parametrize(
-        "size,expected_mode",
+        "text",
         [
-            (100, "direct"),
-            (5000, "direct"),
-            (10001, "batch"),
-            (50000, "batch"),
-            (50001, "streaming"),
+            "This cream is guaranteed to work.",
+            "Our tea can cure all headaches.",
+            "The spray is 100% effective.",
         ],
     )
-    def test_mode_selection_by_size(self, size, expected_mode):
-        """Test mode selection based on content size."""
-        result = AgentRouter.route({"type": "transcript", "content": "x" * size})
-        assert result["mode"] == expected_mode
+    def test_risky_claims_are_flagged_high(self, text):
+        [issue] = analyze_claims(make_state(text))["extracted_issues"]
+        assert issue.category == "claims_verification"
+        assert issue.severity == "high"
+        assert issue.location == "claim_0"
 
-    @pytest.mark.parametrize("input_type", ["transcript", "document", "ocr"])
-    def test_all_input_types_routed(self, input_type):
-        """Test all input types are routed successfully."""
-        result = AgentRouter.route({"type": input_type, "content": "test"})
-        assert result["agent"] is not None
-        assert result["mode"] is not None
+    def test_claim_without_trigger_word_is_not_flagged(self):
+        assert analyze_claims(make_state("The best coffee in town."))["extracted_issues"] == []
+
+    def test_clean_text(self, sample_transcript):
+        assert analyze_claims(make_state(sample_transcript))["extracted_issues"] == []
+
+
+class TestVisualStep:
+    @pytest.mark.parametrize("word", ["OFFICIAL", "EXCLUSIVE", "CERTIFIED"])
+    def test_protected_term_in_heading_is_flagged(self, word):
+        state = analyze_visual_elements(make_state(f"{word} PARTNER", "ocr"))
+        [issue] = state["extracted_issues"]
+        assert issue.category == "brand_guidelines"
+        assert issue.severity == "medium"
+
+    def test_lowercase_line_is_not_a_heading(self):
+        state = analyze_visual_elements(make_state("official partner", "ocr"))
+        assert state["extracted_issues"] == []
+
+    def test_transcripts_skip_visual_checks(self):
+        state = analyze_visual_elements(make_state("OFFICIAL PARTNER"))
+        assert state["extracted_issues"] == []
+
+
+class TestReportStep:
+    def test_transcript_report_carries_transcript_id(self):
+        state = make_state("text", transcript_id="tx_1", document_id="doc_1")
+        report = generate_report(state)["report"]
+        assert (report.transcript_id, report.document_id) == ("tx_1", None)
+
+    def test_ocr_report_carries_document_id(self):
+        state = make_state("text", "ocr", transcript_id="tx_1", document_id="doc_1")
+        report = generate_report(state)["report"]
+        assert (report.transcript_id, report.document_id) == (None, "doc_1")
+
+
+class TestAgent:
+    def test_sync_and_async_agree(self):
+        agent = ComplianceAgent()
+        text = "This cream is guaranteed to work."
+        sync_report = agent.analyze_sync(text, transcript_id="tx_1")
+        async_report = asyncio.run(agent.analyze(text, transcript_id="tx_1"))
+        assert sync_report.overall_compliance_score == async_report.overall_compliance_score
+        assert sync_report.transcript_id == async_report.transcript_id == "tx_1"

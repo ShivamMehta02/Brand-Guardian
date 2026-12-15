@@ -1,173 +1,123 @@
 import pytest
 
+from app import main
+
 pytestmark = pytest.mark.api
 
 
-class MockFastAPIApp:
-    """Mock FastAPI application for testing."""
-
-    def __init__(self):
-        self.routes = {}
-
-    def analyze_compliance(self, request_data):
-        """POST /analyze endpoint."""
-        if not request_data:
-            return {"status": "error", "message": "No data provided"}, 400
-
-        required = ["type", "content"]
-        for field in required:
-            if field not in request_data:
-                return {"status": "error", "message": f"Missing field: {field}"}, 400
-
-        return {
-            "status": "success",
-            "report_id": "report_123",
-            "compliance_status": "COMPLIANT",
-            "risk_score": 0.15,
-        }, 200
-
-    def get_report(self, report_id):
-        """GET /reports/{report_id} endpoint."""
-        if not report_id:
-            return {"status": "error", "message": "Report ID required"}, 400
-
-        if report_id == "nonexistent":
-            return {"status": "error", "message": "Report not found"}, 404
-
-        return {
-            "report_id": report_id,
-            "compliance_status": "COMPLIANT",
-            "findings": [],
-            "risk_score": 0.1,
-        }, 200
-
-    def health_check(self):
-        """GET /health endpoint."""
-        return {"status": "healthy", "version": "1.0.0"}, 200
+def transcript(text, **extra):
+    return {"transcript": {"transcript_text": text, **extra}}
 
 
-class TestComplianceEndpoints:
-    @pytest.fixture
-    def app(self):
-        return MockFastAPIApp()
-
-    def test_analyze_endpoint_valid_request(self, app):
-        """Test /analyze endpoint with valid request."""
-        request = {"type": "transcript", "content": "Sample compliance transcript"}
-        response, status = app.analyze_compliance(request)
-        assert status == 200
-        assert response["status"] == "success"
-        assert "report_id" in response
-        assert response["compliance_status"] in ["COMPLIANT", "NON_COMPLIANT"]
-
-    def test_analyze_endpoint_missing_type(self, app):
-        """Test /analyze endpoint missing type field."""
-        request = {"content": "Sample content"}
-        response, status = app.analyze_compliance(request)
-        assert status == 400
-        assert response["status"] == "error"
-        assert "type" in response["message"].lower()
-
-    def test_analyze_endpoint_missing_content(self, app):
-        """Test /analyze endpoint missing content field."""
-        request = {"type": "transcript"}
-        response, status = app.analyze_compliance(request)
-        assert status == 400
-        assert response["status"] == "error"
-        assert "content" in response["message"].lower()
-
-    def test_analyze_endpoint_empty_request(self, app):
-        """Test /analyze endpoint with empty request."""
-        response, status = app.analyze_compliance({})
-        assert status == 400
-        assert response["status"] == "error"
-
-    def test_analyze_endpoint_null_request(self, app):
-        """Test /analyze endpoint with None request."""
-        response, status = app.analyze_compliance(None)
-        assert status == 400
-        assert response["status"] == "error"
-
-    def test_get_report_valid_id(self, app):
-        """Test /reports/{id} endpoint with valid ID."""
-        response, status = app.get_report("report_123")
-        assert status == 200
-        assert response["report_id"] == "report_123"
-        assert "compliance_status" in response
-        assert "risk_score" in response
-
-    def test_get_report_not_found(self, app):
-        """Test /reports/{id} endpoint with nonexistent ID."""
-        response, status = app.get_report("nonexistent")
-        assert status == 404
-        assert response["status"] == "error"
-        assert "not found" in response["message"].lower()
-
-    def test_get_report_empty_id(self, app):
-        """Test /reports/{id} endpoint with empty ID."""
-        response, status = app.get_report("")
-        assert status == 400
-        assert response["status"] == "error"
-
-    def test_health_check_endpoint(self, app):
-        """Test /health endpoint."""
-        response, status = app.health_check()
-        assert status == 200
-        assert response["status"] == "healthy"
-        assert "version" in response
-
-    @pytest.mark.parametrize("content_type", ["transcript", "document", "ocr"])
-    def test_analyze_with_different_content_types(self, app, content_type):
-        """Test /analyze endpoint with different content types."""
-        request = {"type": content_type, "content": f"Sample {content_type} content"}
-        response, status = app.analyze_compliance(request)
-        assert status == 200
-        assert response["status"] == "success"
-
-    def test_analyze_response_schema_valid(self, app):
-        """Test response schema validation."""
-        request = {"type": "transcript", "content": "test"}
-        response, _status = app.analyze_compliance(request)
-
-        required_fields = ["status", "report_id", "compliance_status", "risk_score"]
-        for field in required_fields:
-            assert field in response, f"Missing field: {field}"
-
-    def test_risk_score_in_valid_range(self, app):
-        """Test risk score is in valid range."""
-        request = {"type": "transcript", "content": "test"}
-        response, _status = app.analyze_compliance(request)
-
-        risk_score = response["risk_score"]
-        assert 0 <= risk_score <= 1, "Risk score must be between 0 and 1"
+def ocr(text, **extra):
+    return {"ocr": {"ocr_text": text, **extra}}
 
 
-class TestErrorHandling:
-    @pytest.fixture
-    def app(self):
-        return MockFastAPIApp()
-
-    def test_malformed_json_response(self, app):
-        """Test handling malformed JSON in response."""
-        # In real scenario, would test invalid JSON parsing
-        request = {"type": "transcript", "content": "test"}
-        response, _status = app.analyze_compliance(request)
-
-        # Should not raise exception
-        assert isinstance(response, dict)
-
-    def test_timeout_handling(self, app):
-        """Test request timeout handling."""
-        # In real scenario would mock timeout
-        request = {"type": "transcript", "content": "test"}
-        _response, status = app.analyze_compliance(request)
-        assert status in [200, 400, 500]
-
-    def test_unicode_content_handling(self, app):
-        """Test unicode content in requests."""
-        request = {
-            "type": "transcript",
-            "content": "Compliance résumé with émojis 🔒 and special chars: é, ü, ñ",
+class TestInfoEndpoints:
+    def test_health(self, client):
+        response = client.get("/health")
+        assert response.status_code == 200
+        assert response.json() == {
+            "status": "ok",
+            "service": "Brand Guardian Compliance System",
+            "version": "1.0.0",
         }
-        _response, status = app.analyze_compliance(request)
-        assert status == 200
+
+    def test_root_lists_endpoints(self, client):
+        body = client.get("/").json()
+        assert body["endpoints"] == {"health": "/health", "analyze": "/analyze", "docs": "/docs"}
+
+    def test_openapi_schema_has_analyze(self, client):
+        assert "/analyze" in client.get("/openapi.json").json()["paths"]
+
+
+class TestAnalyze:
+    def test_clean_transcript(self, client):
+        body = client.post("/analyze", json=transcript("We sell shoes.", transcript_id="tx_1"))
+        assert body.status_code == 200
+        data = body.json()
+        assert data["success"] is True
+        assert data["error"] is None
+        assert data["report"]["overall_compliance_score"] == 100
+        assert data["report"]["overall_status"] == "compliant"
+        assert data["report"]["transcript_id"] == "tx_1"
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "This cream is guaranteed to work.",
+            "Our tea can cure all headaches.",
+            "The spray is 100% effective.",
+        ],
+    )
+    def test_risky_claim_in_transcript(self, client, text):
+        report = client.post("/analyze", json=transcript(text)).json()["report"]
+        [issue] = report["issues_found"]
+        assert issue["category"] == "claims_verification"
+        assert issue["severity"] == "high"
+        assert report["overall_compliance_score"] == 85
+
+    def test_protected_heading_in_ocr(self, client):
+        payload = ocr("OFFICIAL PARTNER\nnew flavours", document_id="doc_1")
+        report = client.post("/analyze", json=payload).json()["report"]
+        assert report["document_id"] == "doc_1"
+        assert [i["category"] for i in report["issues_found"]] == ["brand_guidelines"]
+        assert report["overall_compliance_score"] == 92
+
+    def test_unicode_text(self, client):
+        response = client.post("/analyze", json=transcript("Résumé, émojis 🔒 and ñ."))
+        assert response.status_code == 200
+        assert response.json()["success"] is True
+
+
+class TestValidation:
+    def test_no_input_is_400(self, client):
+        response = client.post("/analyze", json={})
+        assert response.status_code == 400
+        assert response.json()["detail"] == (
+            "At least one of 'transcript' or 'ocr' must be provided"
+        )
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"transcript": {}},
+            {"ocr": {"document_id": "doc_1"}},
+            {"transcript": {"transcript_text": 123}},
+            {"transcript": "not an object"},
+        ],
+    )
+    def test_bad_payload_is_422(self, client, payload):
+        assert client.post("/analyze", json=payload).status_code == 422
+
+    def test_invalid_json_is_422(self, client):
+        response = client.post(
+            "/analyze", content="{not json", headers={"Content-Type": "application/json"}
+        )
+        assert response.status_code == 422
+
+    def test_get_is_not_allowed(self, client):
+        assert client.get("/analyze").status_code == 405
+
+
+class TestErrors:
+    def test_agent_failure_returns_error_body(self, client, monkeypatch):
+        def boom(**_):
+            raise RuntimeError("model unavailable")
+
+        monkeypatch.setattr(main.compliance_agent, "analyze_sync", boom)
+        response = client.post("/analyze", json=transcript("anything"))
+        assert response.status_code == 200
+        assert response.json() == {
+            "success": False,
+            "report": None,
+            "error": "Analysis failed: model unavailable",
+        }
+
+
+class TestKnownIssues:
+    @pytest.mark.xfail(strict=True, reason="Known issue: OCR is ignored when a transcript is sent")
+    def test_both_inputs_are_analyzed(self, client):
+        payload = {**transcript("We sell shoes."), **ocr("OFFICIAL PARTNER")}
+        report = client.post("/analyze", json=payload).json()["report"]
+        assert report["total_issues"] == 1

@@ -1,11 +1,13 @@
-from unittest.mock import MagicMock
-
 import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.models import ComplianceIssue
 
 
 @pytest.fixture
 def sample_transcript():
-    """Sample video transcript for compliance testing."""
+    """Sample video transcript with no claim language."""
     return """
     Speaker 1: Good morning, let me explain our compliance procedures.
     We ensure all data encryption at rest and in transit using encryption standards.
@@ -20,7 +22,7 @@ def sample_transcript():
 
 @pytest.fixture
 def sample_ocr_text():
-    """Sample OCR extracted text from document."""
+    """Sample OCR text from a compliance document."""
     return """
     COMPLIANCE REPORT - 2026
     Data Protection: Level A (Encrypted AES-256)
@@ -38,82 +40,28 @@ def sample_ocr_text():
 
 
 @pytest.fixture
-def mock_llm_response():
-    """Mock GPT-4o compliance report output."""
-    return {
-        "compliance_status": "COMPLIANT",
-        "findings": [
-            {
-                "category": "data_protection",
-                "status": "PASS",
-                "evidence": "AES-256 encryption confirmed in transcript",
-            },
-            {
-                "category": "gdpr_compliance",
-                "status": "PASS",
-                "evidence": "90-day retention policy mentioned",
-            },
-        ],
-        "risk_score": 0.15,
-        "recommendations": [
-            "Implement automated compliance monitoring",
-            "Schedule quarterly audit reviews",
-        ],
-        "report_id": "comp_2026_001",
-        "timestamp": "2026-12-15T10:30:00Z",
-    }
-
-
-@pytest.fixture
-def mock_azure_config():
-    """Mock Azure and OpenAI configuration."""
-    return {
-        "azure_endpoint": "https://test.openai.azure.com/",
-        "azure_api_key": "test-key-12345",
-        "azure_deployment": "gpt-4o",
-        "azure_api_version": "2024-08-01-preview",
-        "azure_search_endpoint": "https://test-search.search.windows.net/",
-        "azure_search_key": "search-key-12345",
-        "langsmith_api_key": "test-langsmith-key",
-    }
-
-
-@pytest.fixture
-def mock_openai_client():
-    """Mock OpenAI/Azure OpenAI client."""
-    mock_client = MagicMock()
-    mock_client.chat.completions.create.return_value = MagicMock(
-        choices=[MagicMock(message=MagicMock(content='{"status": "compliant"}'))]
-    )
-    return mock_client
-
-
-@pytest.fixture
-def mock_azure_search_client():
-    """Mock Azure AI Search client."""
-    mock_client = MagicMock()
-    mock_client.search.return_value = {
-        "value": [{"id": "1", "content": "Policy document", "@search.score": 0.95}]
-    }
-    return mock_client
-
-
-@pytest.fixture
-def sample_malformed_json():
-    """Test data: malformed JSON response from LLM."""
-    return '{"status": "compliant", "findings": [incomplete'
-
-
-@pytest.fixture
-def sample_empty_input():
-    """Test data: empty transcript."""
-    return ""
-
-
-@pytest.fixture
 def sample_very_long_text():
-    """Test data: very long text (10k+ characters)."""
+    """About 16k characters with no claim language."""
     return "This is a compliance statement. " * 500
 
 
-pytest_plugins = []
+@pytest.fixture
+def client():
+    """FastAPI test client for the real app."""
+    return TestClient(app)
+
+
+@pytest.fixture
+def make_issue():
+    """Build a ComplianceIssue with only the fields a test cares about."""
+
+    def _make(severity="high", category="claims_verification", **extra):
+        return ComplianceIssue(
+            issue_id=extra.pop("issue_id", f"test_{severity}"),
+            category=category,
+            severity=severity,
+            description=extra.pop("description", f"A {severity} issue"),
+            **extra,
+        )
+
+    return _make
