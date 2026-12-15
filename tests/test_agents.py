@@ -1,6 +1,7 @@
 """Tests for compliance agent."""
 
 import pytest
+
 from app.agents.compliance_agent import ComplianceAgent
 
 

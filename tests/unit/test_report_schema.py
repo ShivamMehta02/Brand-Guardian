@@ -1,7 +1,4 @@
 import pytest
-import json
-from pydantic import ValidationError
-
 
 pytestmark = pytest.mark.unit
 
@@ -17,7 +14,7 @@ class ComplianceReport:
             "risk_score": (int, float),
             "recommendations": list,
             "report_id": str,
-            "timestamp": str
+            "timestamp": str,
         }
 
         for key, expected_type in schema.items():
@@ -33,7 +30,6 @@ class ComplianceReport:
 
 
 class TestReportSchema:
-
     def test_valid_report_schema(self, mock_llm_response):
         """Test valid compliance report passes schema validation."""
         assert ComplianceReport.validate(mock_llm_response) is True

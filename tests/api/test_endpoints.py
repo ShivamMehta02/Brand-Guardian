@@ -1,7 +1,4 @@
 import pytest
-from unittest.mock import MagicMock, patch
-import json
-
 
 pytestmark = pytest.mark.api
 
@@ -20,16 +17,13 @@ class MockFastAPIApp:
         required = ["type", "content"]
         for field in required:
             if field not in request_data:
-                return {
-                    "status": "error",
-                    "message": f"Missing field: {field}"
-                }, 400
+                return {"status": "error", "message": f"Missing field: {field}"}, 400
 
         return {
             "status": "success",
             "report_id": "report_123",
             "compliance_status": "COMPLIANT",
-            "risk_score": 0.15
+            "risk_score": 0.15,
         }, 200
 
     def get_report(self, report_id):
@@ -44,7 +38,7 @@ class MockFastAPIApp:
             "report_id": report_id,
             "compliance_status": "COMPLIANT",
             "findings": [],
-            "risk_score": 0.1
+            "risk_score": 0.1,
         }, 200
 
     def health_check(self):
@@ -53,17 +47,13 @@ class MockFastAPIApp:
 
 
 class TestComplianceEndpoints:
-
     @pytest.fixture
     def app(self):
         return MockFastAPIApp()
 
     def test_analyze_endpoint_valid_request(self, app):
         """Test /analyze endpoint with valid request."""
-        request = {
-            "type": "transcript",
-            "content": "Sample compliance transcript"
-        }
+        request = {"type": "transcript", "content": "Sample compliance transcript"}
         response, status = app.analyze_compliance(request)
         assert status == 200
         assert response["status"] == "success"
@@ -129,10 +119,7 @@ class TestComplianceEndpoints:
     @pytest.mark.parametrize("content_type", ["transcript", "document", "ocr"])
     def test_analyze_with_different_content_types(self, app, content_type):
         """Test /analyze endpoint with different content types."""
-        request = {
-            "type": content_type,
-            "content": f"Sample {content_type} content"
-        }
+        request = {"type": content_type, "content": f"Sample {content_type} content"}
         response, status = app.analyze_compliance(request)
         assert status == 200
         assert response["status"] == "success"
@@ -140,7 +127,7 @@ class TestComplianceEndpoints:
     def test_analyze_response_schema_valid(self, app):
         """Test response schema validation."""
         request = {"type": "transcript", "content": "test"}
-        response, status = app.analyze_compliance(request)
+        response, _status = app.analyze_compliance(request)
 
         required_fields = ["status", "report_id", "compliance_status", "risk_score"]
         for field in required_fields:
@@ -149,14 +136,13 @@ class TestComplianceEndpoints:
     def test_risk_score_in_valid_range(self, app):
         """Test risk score is in valid range."""
         request = {"type": "transcript", "content": "test"}
-        response, status = app.analyze_compliance(request)
+        response, _status = app.analyze_compliance(request)
 
         risk_score = response["risk_score"]
         assert 0 <= risk_score <= 1, "Risk score must be between 0 and 1"
 
 
 class TestErrorHandling:
-
     @pytest.fixture
     def app(self):
         return MockFastAPIApp()
@@ -165,7 +151,7 @@ class TestErrorHandling:
         """Test handling malformed JSON in response."""
         # In real scenario, would test invalid JSON parsing
         request = {"type": "transcript", "content": "test"}
-        response, status = app.analyze_compliance(request)
+        response, _status = app.analyze_compliance(request)
 
         # Should not raise exception
         assert isinstance(response, dict)
@@ -174,14 +160,14 @@ class TestErrorHandling:
         """Test request timeout handling."""
         # In real scenario would mock timeout
         request = {"type": "transcript", "content": "test"}
-        response, status = app.analyze_compliance(request)
+        _response, status = app.analyze_compliance(request)
         assert status in [200, 400, 500]
 
     def test_unicode_content_handling(self, app):
         """Test unicode content in requests."""
         request = {
             "type": "transcript",
-            "content": "Compliance résumé with émojis 🔒 and special chars: é, ü, ñ"
+            "content": "Compliance résumé with émojis 🔒 and special chars: é, ü, ñ",
         }
-        response, status = app.analyze_compliance(request)
+        _response, status = app.analyze_compliance(request)
         assert status == 200

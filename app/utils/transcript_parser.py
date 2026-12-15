@@ -1,10 +1,10 @@
 """Transcript parsing utilities."""
 
 import re
-from typing import List, Dict, Any
+from typing import Any
 
 
-def parse_transcript(transcript_text: str) -> Dict[str, Any]:
+def parse_transcript(transcript_text: str) -> dict[str, Any]:
     """
     Parse transcript text into structured format.
 
@@ -28,7 +28,7 @@ def parse_transcript(transcript_text: str) -> Dict[str, Any]:
     }
 
 
-def extract_claims(transcript_text: str) -> List[str]:
+def extract_claims(transcript_text: str) -> list[str]:
     """
     Extract potential brand claims from transcript.
 
@@ -59,7 +59,7 @@ def extract_claims(transcript_text: str) -> List[str]:
     return list(set(claims))  # Remove duplicates
 
 
-def identify_brand_mentions(transcript_text: str) -> Dict[str, List[str]]:
+def identify_brand_mentions(transcript_text: str) -> dict[str, list[str]]:
     """
     Identify brand mentions and context in transcript.
 
@@ -81,10 +81,10 @@ def identify_brand_mentions(transcript_text: str) -> Dict[str, List[str]]:
     return mentions
 
 
-def extract_keywords(text: str, keywords: List[str]) -> List[str]:
+def extract_keywords(text: str, keywords: list[str]) -> list[str]:
     """Extract lines containing specific keywords."""
     matches = []
-    for line in text.split('\n'):
+    for line in text.split("\n"):
         line_stripped = line.strip()
         if not line_stripped:
             continue
@@ -98,9 +98,9 @@ def extract_keywords(text: str, keywords: List[str]) -> List[str]:
 
 def count_speakers(transcript_text: str) -> int:
     """Count unique speakers in transcript."""
-    speaker_pattern = r'^Speaker\s+[A-Z]:|^[A-Z][a-z]+\s*:'
+    speaker_pattern = r"^Speaker\s+[A-Z]:|^[A-Z][a-z]+\s*:"
     speakers = set()
-    for line in transcript_text.split('\n'):
+    for line in transcript_text.split("\n"):
         match = re.match(speaker_pattern, line)
         if match:
             speakers.add(match.group(0))
@@ -111,17 +111,17 @@ class TranscriptParser:
     """Transcript parser class interface."""
 
     @staticmethod
-    def parse(text: str) -> Dict[str, Any]:
+    def parse(text: str) -> dict[str, Any]:
         """Parse transcript text."""
         return parse_transcript(text)
 
     @staticmethod
-    def extract_keywords(text: str, keywords: List[str]) -> List[str]:
+    def extract_keywords(text: str, keywords: list[str]) -> list[str]:
         """Extract keywords from transcript."""
         return extract_keywords(text, keywords)
 
     @staticmethod
-    def extract_claims(text: str) -> List[str]:
+    def extract_claims(text: str) -> list[str]:
         """Extract claims from transcript."""
         return extract_claims(text)
 

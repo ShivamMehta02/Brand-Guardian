@@ -1,10 +1,10 @@
 """OCR text parsing utilities."""
 
 import re
-from typing import Dict, List, Any
+from typing import Any
 
 
-def parse_ocr_text(ocr_text: str) -> Dict[str, Any]:
+def parse_ocr_text(ocr_text: str) -> dict[str, Any]:
     """
     Parse OCR-extracted text into structured format.
 
@@ -41,7 +41,7 @@ def calculate_text_density(text: str) -> float:
     return non_whitespace / len(text)
 
 
-def detect_languages(text: str) -> List[str]:
+def detect_languages(text: str) -> list[str]:
     """
     Detect languages in text (placeholder implementation).
 
@@ -60,7 +60,7 @@ def detect_languages(text: str) -> List[str]:
     return languages if languages else ["unknown"]
 
 
-def extract_visual_elements(ocr_text: str) -> Dict[str, List[str]]:
+def extract_visual_elements(ocr_text: str) -> dict[str, list[str]]:
     """
     Extract potential visual elements mentioned in OCR text.
 
@@ -92,12 +92,12 @@ def extract_visual_elements(ocr_text: str) -> Dict[str, List[str]]:
     return elements
 
 
-def extract_certifications(text: str) -> List[str]:
+def extract_certifications(text: str) -> list[str]:
     """Extract ISO/SOC certifications from text."""
     cert_patterns = [
-        r'ISO\s+\d{5}(?::\d{4})?',
-        r'SOC\s+\d+\s+Type\s+[IVX]+',
-        r'GDPR\s+Compliant',
+        r"ISO\s+\d{5}(?::\d{4})?",
+        r"SOC\s+\d+\s+Type\s+[IVX]+",
+        r"GDPR\s+Compliant",
     ]
     certs = []
     for pattern in cert_patterns:
@@ -106,11 +106,11 @@ def extract_certifications(text: str) -> List[str]:
     return certs
 
 
-def extract_dates(text: str) -> List[str]:
+def extract_dates(text: str) -> list[str]:
     """Extract dates from text."""
     date_patterns = [
-        r'\d{4}-\d{2}-\d{2}',
-        r'\d{2}/\d{2}/\d{4}',
+        r"\d{4}-\d{2}-\d{2}",
+        r"\d{2}/\d{2}/\d{4}",
     ]
     dates = []
     for pattern in date_patterns:
@@ -123,18 +123,18 @@ class OCRParser:
     """OCR parser class interface."""
 
     @staticmethod
-    def parse(text: str) -> Dict[str, Any]:
+    def parse(text: str) -> dict[str, Any]:
         """Parse OCR text."""
         result = parse_ocr_text(text)
         result["character_count"] = len(text)
         return result
 
     @staticmethod
-    def extract_certifications(text: str) -> List[str]:
+    def extract_certifications(text: str) -> list[str]:
         """Extract certifications from text."""
         return extract_certifications(text)
 
     @staticmethod
-    def extract_dates(text: str) -> List[str]:
+    def extract_dates(text: str) -> list[str]:
         """Extract dates from text."""
         return extract_dates(text)

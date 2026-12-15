@@ -1,11 +1,12 @@
 """FastAPI application for Brand Guardian compliance system."""
 
-from fastapi import FastAPI, HTTPException, status
-from fastapi.middleware.cors import CORSMiddleware
 import logging
 
-from app.models import AnalysisRequest, AnalysisResponse
+from fastapi import FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
+
 from app.agents.compliance_agent import ComplianceAgent
+from app.models import AnalysisRequest, AnalysisResponse
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -62,9 +63,7 @@ async def analyze(request: AnalysisRequest):
 
         # Process transcript if provided
         if request.transcript:
-            logger.info(
-                f"Analyzing transcript: {request.transcript.transcript_id or 'unnamed'}"
-            )
+            logger.info(f"Analyzing transcript: {request.transcript.transcript_id or 'unnamed'}")
             report = compliance_agent.analyze_sync(
                 text=request.transcript.transcript_text,
                 input_type="transcript",
@@ -95,11 +94,11 @@ async def analyze(request: AnalysisRequest):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error during analysis: {str(e)}", exc_info=True)
+        logger.error(f"Error during analysis: {e!s}", exc_info=True)
         return AnalysisResponse(
             success=False,
             report=None,
-            error=f"Analysis failed: {str(e)}",
+            error=f"Analysis failed: {e!s}",
         )
 
 

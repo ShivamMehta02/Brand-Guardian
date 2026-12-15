@@ -1,6 +1,5 @@
 import pytest
 
-
 pytestmark = pytest.mark.unit
 
 
@@ -12,25 +11,25 @@ class TranscriptParser:
         if not transcript_text or not transcript_text.strip():
             raise ValueError("Transcript cannot be empty")
 
-        lines = transcript_text.strip().split('\n')
+        lines = transcript_text.strip().split("\n")
         speakers = set()
         for line in lines:
-            if ':' in line:
-                speaker = line.split(':')[0].strip()
-                if speaker.startswith('Speaker'):
+            if ":" in line:
+                speaker = line.split(":")[0].strip()
+                if speaker.startswith("Speaker"):
                     speakers.add(speaker)
 
         return {
             "text": transcript_text,
-            "line_count": len([l for l in lines if l.strip()]),
+            "line_count": len([ln for ln in lines if ln.strip()]),
             "speaker_count": len(speakers),
-            "character_count": len(transcript_text)
+            "character_count": len(transcript_text),
         }
 
     @staticmethod
     def extract_keywords(transcript_text, keywords):
         """Extract sentences containing keywords."""
-        sentences = transcript_text.split('.')
+        sentences = transcript_text.split(".")
         matches = []
         for sentence in sentences:
             for keyword in keywords:
@@ -41,7 +40,6 @@ class TranscriptParser:
 
 
 class TestTranscriptParser:
-
     def test_parse_valid_transcript(self, sample_transcript):
         """Test parsing valid transcript."""
         result = TranscriptParser.parse(sample_transcript)
@@ -78,11 +76,14 @@ class TestTranscriptParser:
         matches = TranscriptParser.extract_keywords(sample_transcript, keywords)
         assert len(matches) == 0
 
-    @pytest.mark.parametrize("text,expected_count", [
-        ("Speaker A: Hello.", 1),
-        ("Speaker A: Hello.\nSpeaker B: Hi.", 2),
-        ("No speakers here.", 0),
-    ])
+    @pytest.mark.parametrize(
+        "text,expected_count",
+        [
+            ("Speaker A: Hello.", 1),
+            ("Speaker A: Hello.\nSpeaker B: Hi.", 2),
+            ("No speakers here.", 0),
+        ],
+    )
     def test_parse_speaker_count(self, text, expected_count):
         """Test speaker count detection."""
         result = TranscriptParser.parse(text)

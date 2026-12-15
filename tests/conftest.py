@@ -1,6 +1,6 @@
+from unittest.mock import MagicMock
+
 import pytest
-from unittest.mock import MagicMock, patch
-import json
 
 
 @pytest.fixture
@@ -46,21 +46,21 @@ def mock_llm_response():
             {
                 "category": "data_protection",
                 "status": "PASS",
-                "evidence": "AES-256 encryption confirmed in transcript"
+                "evidence": "AES-256 encryption confirmed in transcript",
             },
             {
                 "category": "gdpr_compliance",
                 "status": "PASS",
-                "evidence": "90-day retention policy mentioned"
-            }
+                "evidence": "90-day retention policy mentioned",
+            },
         ],
         "risk_score": 0.15,
         "recommendations": [
             "Implement automated compliance monitoring",
-            "Schedule quarterly audit reviews"
+            "Schedule quarterly audit reviews",
         ],
         "report_id": "comp_2026_001",
-        "timestamp": "2026-12-15T10:30:00Z"
+        "timestamp": "2026-12-15T10:30:00Z",
     }
 
 
@@ -74,7 +74,7 @@ def mock_azure_config():
         "azure_api_version": "2024-08-01-preview",
         "azure_search_endpoint": "https://test-search.search.windows.net/",
         "azure_search_key": "search-key-12345",
-        "langsmith_api_key": "test-langsmith-key"
+        "langsmith_api_key": "test-langsmith-key",
     }
 
 
@@ -93,9 +93,7 @@ def mock_azure_search_client():
     """Mock Azure AI Search client."""
     mock_client = MagicMock()
     mock_client.search.return_value = {
-        "value": [
-            {"id": "1", "content": "Policy document", "@search.score": 0.95}
-        ]
+        "value": [{"id": "1", "content": "Policy document", "@search.score": 0.95}]
     }
     return mock_client
 

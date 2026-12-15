@@ -2,8 +2,8 @@
 
 import uuid
 from datetime import datetime
-from typing import List, Dict, Any
-from app.models import ComplianceReport, ComplianceIssue
+
+from app.models import ComplianceIssue, ComplianceReport
 
 
 def generate_report_id() -> str:
@@ -11,7 +11,7 @@ def generate_report_id() -> str:
     return f"report_{datetime.now().strftime('%Y%m%d')}_{uuid.uuid4().hex[:8]}"
 
 
-def calculate_compliance_score(issues: List[ComplianceIssue]) -> float:
+def calculate_compliance_score(issues: list[ComplianceIssue]) -> float:
     """
     Calculate overall compliance score based on issues found.
 
@@ -41,7 +41,7 @@ def calculate_compliance_score(issues: List[ComplianceIssue]) -> float:
     return score
 
 
-def determine_compliance_status(score: float, issues: List[ComplianceIssue]) -> str:
+def determine_compliance_status(score: float, issues: list[ComplianceIssue]) -> str:
     """
     Determine overall compliance status.
 
@@ -65,9 +65,9 @@ def determine_compliance_status(score: float, issues: List[ComplianceIssue]) -> 
 
 
 def create_compliance_report(
-    transcript_id: str = None,
-    document_id: str = None,
-    issues: List[ComplianceIssue] = None,
+    transcript_id: str | None = None,
+    document_id: str | None = None,
+    issues: list[ComplianceIssue] | None = None,
 ) -> ComplianceReport:
     """
     Create a compliance report from issues.

@@ -1,6 +1,5 @@
 import pytest
 
-
 pytestmark = pytest.mark.unit
 
 
@@ -21,7 +20,7 @@ class AgentRouter:
         routing_map = {
             "transcript": "speech_analysis_agent",
             "document": "document_agent",
-            "ocr": "vision_agent"
+            "ocr": "vision_agent",
         }
 
         agent = routing_map.get(input_type)
@@ -43,7 +42,6 @@ class AgentRouter:
 
 
 class TestAgentRouting:
-
     def test_route_transcript(self):
         """Test routing transcript input."""
         result = AgentRouter.route({"type": "transcript", "content": "Hello world"})
@@ -109,19 +107,19 @@ class TestAgentRouting:
         with pytest.raises(ValueError, match="Missing required field: content"):
             AgentRouter.validate_input(data)
 
-    @pytest.mark.parametrize("size,expected_mode", [
-        (100, "direct"),
-        (5000, "direct"),
-        (10001, "batch"),
-        (50000, "batch"),
-        (50001, "streaming"),
-    ])
+    @pytest.mark.parametrize(
+        "size,expected_mode",
+        [
+            (100, "direct"),
+            (5000, "direct"),
+            (10001, "batch"),
+            (50000, "batch"),
+            (50001, "streaming"),
+        ],
+    )
     def test_mode_selection_by_size(self, size, expected_mode):
         """Test mode selection based on content size."""
-        result = AgentRouter.route({
-            "type": "transcript",
-            "content": "x" * size
-        })
+        result = AgentRouter.route({"type": "transcript", "content": "x" * size})
         assert result["mode"] == expected_mode
 
     @pytest.mark.parametrize("input_type", ["transcript", "document", "ocr"])

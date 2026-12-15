@@ -1,7 +1,7 @@
-import pytest
-from unittest.mock import MagicMock, patch, ANY
 import json
+from unittest.mock import MagicMock, patch
 
+import pytest
 
 pytestmark = pytest.mark.integration
 
@@ -36,7 +36,7 @@ class CompliancePipeline:
         return {"text": transcript, "length": len(transcript)}
 
     def _parse_ocr(self, ocr_text):
-        return {"text": ocr_text, "lines": len(ocr_text.split('\n'))}
+        return {"text": ocr_text, "lines": len(ocr_text.split("\n"))}
 
     def _search_policies(self, search_query):
         results = self.azure_search_client.search(search_query)
@@ -45,8 +45,7 @@ class CompliancePipeline:
     def _call_llm(self, transcript_data, ocr_data, policies):
         prompt = self._build_prompt(transcript_data, ocr_data, policies)
         response = self.openai_client.chat.completions.create(
-            model="gpt-4o",
-            messages=[{"role": "user", "content": prompt}]
+            model="gpt-4o", messages=[{"role": "user", "content": prompt}]
         )
         return json.loads(response.choices[0].message.content)
 
@@ -60,20 +59,21 @@ class CompliancePipeline:
             "risk_score": llm_response.get("risk_score", 0.5),
             "recommendations": llm_response.get("recommendations", []),
             "report_id": "comp_" + str(hash(str(llm_response)))[:8],
-            "timestamp": "2026-12-15T10:30:00Z"
+            "timestamp": "2026-12-15T10:30:00Z",
         }
 
 
 class TestFullPipeline:
-
     @pytest.fixture
     def pipeline(self, mock_openai_client, mock_azure_search_client):
         return CompliancePipeline(mock_openai_client, mock_azure_search_client)
 
-    def test_full_pipeline_success(self, pipeline, sample_transcript, sample_ocr_text, mock_llm_response):
+    def test_full_pipeline_success(
+        self, pipeline, sample_transcript, sample_ocr_text, mock_llm_response
+    ):
         """Test complete analysis pipeline with mocked services."""
         # Mock the LLM response
-        with patch.object(pipeline.openai_client.chat.completions, 'create') as mock_create:
+        with patch.object(pipeline.openai_client.chat.completions, "create") as mock_create:
             mock_create.return_value = MagicMock(
                 choices=[MagicMock(message=MagicMock(content=json.dumps(mock_llm_response)))]
             )
@@ -87,17 +87,25 @@ class TestFullPipeline:
 
     def test_pipeline_with_empty_transcript(self, pipeline, sample_ocr_text):
         """Test pipeline handles empty transcript."""
-        with patch.object(pipeline.openai_client.chat.completions, 'create') as mock_create:
+        with patch.object(pipeline.openai_client.chat.completions, "create") as mock_create:
             mock_create.return_value = MagicMock(
-                choices=[MagicMock(message=MagicMock(content='{"compliance_status": "UNKNOWN", "findings": [], "risk_score": 0.5, "recommendations": []}'))]
+                choices=[
+                    MagicMock(
+                        message=MagicMock(
+                            content='{"compliance_status": "UNKNOWN", "findings": [], "risk_score": 0.5, "recommendations": []}'
+                        )
+                    )
+                ]
             )
 
             report = pipeline.analyze("", sample_ocr_text)
             assert "report_id" in report
 
-    def test_pipeline_with_malformed_llm_response(self, pipeline, sample_transcript, sample_ocr_text):
+    def test_pipeline_with_malformed_llm_response(
+        self, pipeline, sample_transcript, sample_ocr_text
+    ):
         """Test pipeline handles malformed LLM JSON."""
-        with patch.object(pipeline.openai_client.chat.completions, 'create') as mock_create:
+        with patch.object(pipeline.openai_client.chat.completions, "create") as mock_create:
             mock_create.return_value = MagicMock(
                 choices=[MagicMock(message=MagicMock(content='{"incomplete": json'))]
             )
@@ -105,22 +113,26 @@ class TestFullPipeline:
             with pytest.raises(json.JSONDecodeError):
                 pipeline.analyze(sample_transcript, sample_ocr_text)
 
-    def test_pipeline_azure_search_called(self, pipeline, sample_transcript, sample_ocr_text, mock_llm_response):
+    def test_pipeline_azure_search_called(
+        self, pipeline, sample_transcript, sample_ocr_text, mock_llm_response
+    ):
         """Test pipeline calls Azure Search for policy lookup."""
-        with patch.object(pipeline.openai_client.chat.completions, 'create') as mock_create:
+        with patch.object(pipeline.openai_client.chat.completions, "create") as mock_create:
             mock_create.return_value = MagicMock(
                 choices=[MagicMock(message=MagicMock(content=json.dumps(mock_llm_response)))]
             )
 
-            with patch.object(pipeline.azure_search_client, 'search') as mock_search:
+            with patch.object(pipeline.azure_search_client, "search") as mock_search:
                 mock_search.return_value = {"value": [{"id": "1", "content": "policy"}]}
 
-                report = pipeline.analyze(sample_transcript, sample_ocr_text)
+                pipeline.analyze(sample_transcript, sample_ocr_text)
                 mock_search.assert_called_once()
 
-    def test_pipeline_llm_called_with_context(self, pipeline, sample_transcript, sample_ocr_text, mock_llm_response):
+    def test_pipeline_llm_called_with_context(
+        self, pipeline, sample_transcript, sample_ocr_text, mock_llm_response
+    ):
         """Test pipeline calls LLM with proper context."""
-        with patch.object(pipeline.openai_client.chat.completions, 'create') as mock_create:
+        with patch.object(pipeline.openai_client.chat.completions, "create") as mock_create:
             mock_create.return_value = MagicMock(
                 choices=[MagicMock(message=MagicMock(content=json.dumps(mock_llm_response)))]
             )
@@ -131,22 +143,33 @@ class TestFullPipeline:
             call_args = mock_create.call_args
             assert call_args.kwargs["model"] == "gpt-4o"
 
-    def test_pipeline_builds_valid_report(self, pipeline, sample_transcript, sample_ocr_text, mock_llm_response):
+    def test_pipeline_builds_valid_report(
+        self, pipeline, sample_transcript, sample_ocr_text, mock_llm_response
+    ):
         """Test final report structure is valid."""
-        with patch.object(pipeline.openai_client.chat.completions, 'create') as mock_create:
+        with patch.object(pipeline.openai_client.chat.completions, "create") as mock_create:
             mock_create.return_value = MagicMock(
                 choices=[MagicMock(message=MagicMock(content=json.dumps(mock_llm_response)))]
             )
 
             report = pipeline.analyze(sample_transcript, sample_ocr_text)
 
-            required_fields = ["compliance_status", "findings", "risk_score", "recommendations", "report_id", "timestamp"]
+            required_fields = [
+                "compliance_status",
+                "findings",
+                "risk_score",
+                "recommendations",
+                "report_id",
+                "timestamp",
+            ]
             for field in required_fields:
                 assert field in report, f"Missing field: {field}"
 
-    def test_pipeline_with_very_long_input(self, pipeline, sample_very_long_text, sample_ocr_text, mock_llm_response):
+    def test_pipeline_with_very_long_input(
+        self, pipeline, sample_very_long_text, sample_ocr_text, mock_llm_response
+    ):
         """Test pipeline handles very long inputs."""
-        with patch.object(pipeline.openai_client.chat.completions, 'create') as mock_create:
+        with patch.object(pipeline.openai_client.chat.completions, "create") as mock_create:
             mock_create.return_value = MagicMock(
                 choices=[MagicMock(message=MagicMock(content=json.dumps(mock_llm_response)))]
             )
@@ -155,16 +178,18 @@ class TestFullPipeline:
             assert "report_id" in report
 
     @pytest.mark.parametrize("compliance_status", ["COMPLIANT", "NON_COMPLIANT", "PARTIAL"])
-    def test_pipeline_all_compliance_statuses(self, pipeline, sample_transcript, sample_ocr_text, compliance_status):
+    def test_pipeline_all_compliance_statuses(
+        self, pipeline, sample_transcript, sample_ocr_text, compliance_status
+    ):
         """Test pipeline with different compliance statuses."""
         mock_response = {
             "compliance_status": compliance_status,
             "findings": [],
             "risk_score": 0.2,
-            "recommendations": []
+            "recommendations": [],
         }
 
-        with patch.object(pipeline.openai_client.chat.completions, 'create') as mock_create:
+        with patch.object(pipeline.openai_client.chat.completions, "create") as mock_create:
             mock_create.return_value = MagicMock(
                 choices=[MagicMock(message=MagicMock(content=json.dumps(mock_response)))]
             )
@@ -174,14 +199,13 @@ class TestFullPipeline:
 
 
 class TestPipelineErrorHandling:
-
     @pytest.fixture
     def pipeline(self, mock_openai_client, mock_azure_search_client):
         return CompliancePipeline(mock_openai_client, mock_azure_search_client)
 
     def test_pipeline_handles_llm_timeout(self, pipeline, sample_transcript, sample_ocr_text):
         """Test pipeline handles LLM timeout."""
-        with patch.object(pipeline.openai_client.chat.completions, 'create') as mock_create:
+        with patch.object(pipeline.openai_client.chat.completions, "create") as mock_create:
             mock_create.side_effect = TimeoutError("LLM request timed out")
 
             with pytest.raises(TimeoutError):
@@ -189,17 +213,19 @@ class TestPipelineErrorHandling:
 
     def test_pipeline_handles_search_error(self, pipeline, sample_transcript, sample_ocr_text):
         """Test pipeline handles search service error."""
-        with patch.object(pipeline.azure_search_client, 'search') as mock_search:
+        with patch.object(pipeline.azure_search_client, "search") as mock_search:
             mock_search.side_effect = Exception("Search service unavailable")
 
             with pytest.raises(Exception):
                 pipeline.analyze(sample_transcript, sample_ocr_text)
 
-    def test_pipeline_handles_missing_llm_response_field(self, pipeline, sample_transcript, sample_ocr_text):
+    def test_pipeline_handles_missing_llm_response_field(
+        self, pipeline, sample_transcript, sample_ocr_text
+    ):
         """Test pipeline handles missing LLM response fields gracefully."""
         incomplete_response = {"compliance_status": "COMPLIANT"}
 
-        with patch.object(pipeline.openai_client.chat.completions, 'create') as mock_create:
+        with patch.object(pipeline.openai_client.chat.completions, "create") as mock_create:
             mock_create.return_value = MagicMock(
                 choices=[MagicMock(message=MagicMock(content=json.dumps(incomplete_response)))]
             )

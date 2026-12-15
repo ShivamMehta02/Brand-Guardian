@@ -1,16 +1,14 @@
 """LangGraph compliance agent for Brand Guardian."""
 
-from typing import List, Dict, Any, TypedDict, Optional
 import uuid
+from typing import Any, TypedDict
 
 from app.models import ComplianceIssue, ComplianceReport
-from app.utils.transcript_parser import extract_claims, parse_transcript
-from app.utils.ocr_parser import parse_ocr_text, extract_visual_elements
+from app.utils.ocr_parser import extract_visual_elements, parse_ocr_text
 from app.utils.report_schema import (
     create_compliance_report,
-    calculate_compliance_score,
-    determine_compliance_status,
 )
+from app.utils.transcript_parser import extract_claims, parse_transcript
 
 
 class ComplianceState(TypedDict):
@@ -18,9 +16,9 @@ class ComplianceState(TypedDict):
 
     input_text: str
     input_type: str  # 'transcript' or 'ocr'
-    parsed_data: Dict[str, Any]
-    extracted_issues: List[ComplianceIssue]
-    report: Optional[ComplianceReport]
+    parsed_data: dict[str, Any]
+    extracted_issues: list[ComplianceIssue]
+    report: ComplianceReport | None
 
 
 def parse_input(state: ComplianceState) -> ComplianceState:
@@ -40,7 +38,7 @@ def parse_input(state: ComplianceState) -> ComplianceState:
     else:
         parsed = {}
 
-    state["parsed_data"] = parsed
+    state["parsed_data"].update(parsed)
     return state
 
 
@@ -143,8 +141,8 @@ class ComplianceAgent:
         self,
         text: str,
         input_type: str = "transcript",
-        transcript_id: str = None,
-        document_id: str = None,
+        transcript_id: str | None = None,
+        document_id: str | None = None,
     ) -> ComplianceReport:
         """
         Analyze text for compliance issues.
@@ -183,8 +181,8 @@ class ComplianceAgent:
         self,
         text: str,
         input_type: str = "transcript",
-        transcript_id: str = None,
-        document_id: str = None,
+        transcript_id: str | None = None,
+        document_id: str | None = None,
     ) -> ComplianceReport:
         """
         Synchronous version of analyze (for FastAPI).

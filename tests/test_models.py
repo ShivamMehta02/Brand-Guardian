@@ -1,12 +1,11 @@
 """Tests for Pydantic models."""
 
-import pytest
 from app.models import (
-    TranscriptInput,
-    OCRInput,
+    AnalysisRequest,
     ComplianceIssue,
     ComplianceReport,
-    AnalysisRequest,
+    OCRInput,
+    TranscriptInput,
 )
 
 

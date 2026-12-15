@@ -1,7 +1,6 @@
-import pytest
-import json
 import re
 
+import pytest
 
 pytestmark = pytest.mark.unit
 
@@ -14,24 +13,24 @@ class OCRParser:
         if not ocr_text or not ocr_text.strip():
             raise ValueError("OCR text cannot be empty")
 
-        lines = [l.strip() for l in ocr_text.split('\n') if l.strip()]
+        lines = [ln.strip() for ln in ocr_text.split("\n") if ln.strip()]
 
         return {
             "text": ocr_text,
             "lines": lines,
             "line_count": len(lines),
-            "character_count": len(ocr_text)
+            "character_count": len(ocr_text),
         }
 
     @staticmethod
     def extract_certifications(ocr_text):
         """Extract certification mentions - parse individual certifications."""
         cert_patterns = [
-            r'ISO\s+\d{5}(?::\d{4})?',
-            r'SOC\s+\d+\s+Type\s+[IVX]+',
-            r'GDPR\s+Compliant',
-            r'HIPAA',
-            r'PCI\s+DSS',
+            r"ISO\s+\d{5}(?::\d{4})?",
+            r"SOC\s+\d+\s+Type\s+[IVX]+",
+            r"GDPR\s+Compliant",
+            r"HIPAA",
+            r"PCI\s+DSS",
         ]
         certs = []
         for pattern in cert_patterns:
@@ -42,13 +41,12 @@ class OCRParser:
     @staticmethod
     def extract_dates(ocr_text):
         """Extract date references."""
-        date_pattern = r'\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4}'
+        date_pattern = r"\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4}"
         matches = re.findall(date_pattern, ocr_text)
         return matches
 
 
 class TestOCRParser:
-
     def test_parse_valid_ocr(self, sample_ocr_text):
         """Test parsing valid OCR text."""
         result = OCRParser.parse(sample_ocr_text)
@@ -104,11 +102,14 @@ class TestOCRParser:
         dates = OCRParser.extract_dates(text)
         assert len(dates) == 0
 
-    @pytest.mark.parametrize("cert_text,expected_count", [
-        ("ISO 27001:2022", 1),
-        ("ISO 27001:2022 and SOC 2 Type II", 2),
-        ("No certifications here", 0),
-    ])
+    @pytest.mark.parametrize(
+        "cert_text,expected_count",
+        [
+            ("ISO 27001:2022", 1),
+            ("ISO 27001:2022 and SOC 2 Type II", 2),
+            ("No certifications here", 0),
+        ],
+    )
     def test_parse_certifications_count(self, cert_text, expected_count):
         """Test certification count detection."""
         certs = OCRParser.extract_certifications(cert_text)
