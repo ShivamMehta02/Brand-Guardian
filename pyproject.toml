@@ -12,13 +12,22 @@ authors = [
     {name = "Shivam Mehta", email = "shivam02032003mehta@gmail.com"}
 ]
 license = {text = "MIT"}
+keywords = ["compliance", "ai", "rag", "langgraph", "fastapi"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
 
 dependencies = [
     "fastapi>=0.104.0",
     "uvicorn[standard]>=0.24.0",
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
-    "langraph>=0.0.1",
+    "langgraph>=0.1.0",
     "langchain>=0.1.0",
     "openai>=1.0.0",
     "azure-ai-search>=11.0.0",
