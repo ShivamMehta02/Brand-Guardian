@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install pytest pytest-cov pytest-mock ruff httpx
+
+      - name: Lint with ruff
+        run: ruff check app tests --fix
+
+      - name: Format check with ruff
+        run: ruff format app tests --check
+
+      - name: Run unit tests
+        run: pytest tests/unit -v --tb=short --cov=app --cov-report=term-missing
+
+      - name: Run API tests
+        run: pytest tests/api -v --tb=short --cov=app --cov-append --cov-report=term-missing
+
+      - name: Run integration tests
+        env:
+          OPENAI_API_KEY: test-key-${{ github.run_id }}
+          AZURE_OPENAI_ENDPOINT: https://test.openai.azure.com/
+          AZURE_OPENAI_API_KEY: test-key-${{ github.run_id }}
+          AZURE_SEARCH_ENDPOINT: https://test.search.azure.com/
+          AZURE_SEARCH_KEY: test-key-${{ github.run_id }}
+          LANGSMITH_API_KEY: test-key-${{ github.run_id }}
+          APPINSIGHTS_INSTRUMENTATION_KEY: test-key-${{ github.run_id }}
+        run: pytest tests/integration -v --tb=short --cov=app --cov-append --cov-report=term-missing --cov-report=html
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report-py${{ matrix.python-version }}
+          path: htmlcov/
+          retention-days: 30
+
+      - name: Post coverage summary
+        if: always()
+        run: |
+          echo "## Coverage Report 📊" >> $GITHUB_STEP_SUMMARY
+          coverage report -m >> $GITHUB_STEP_SUMMARY || true
+
+  docker-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build test image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile.test
+          push: false
+          load: true
+          tags: brand-guardian:test
+
+      - name: Run tests in Docker
+        run: |
+          docker run --rm \
+            -e OPENAI_API_KEY=test-key \
+            -e AZURE_OPENAI_ENDPOINT=https://test.openai.azure.com/ \
+            -e AZURE_OPENAI_API_KEY=test-key \
+            brand-guardian:test \
+            pytest tests/ -v --cov=app --cov-report=term-missing

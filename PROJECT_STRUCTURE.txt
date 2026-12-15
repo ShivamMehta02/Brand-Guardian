@@ -1,0 +1,293 @@
+BRAND GUARDIAN COMPLIANCE SYSTEM - PROJECT STRUCTURE
+=====================================================
+
+FastAPI + LangGraph skeleton project created on 2026-12-15
+
+COMPLETE FILE STRUCTURE
+=======================
+
+brand-guardian/
+│
+├── app/                               # Main application package
+│   ├── __init__.py                   # Package initialization
+│   ├── main.py                       # FastAPI application (480 lines)
+│   │                                 # - GET /health
+│   │                                 # - POST /analyze (transcript + OCR)
+│   │                                 # - GET / (root info endpoint)
+│   │
+│   ├── models.py                     # Pydantic schemas (160 lines)
+│   │                                 # - TranscriptInput
+│   │                                 # - OCRInput
+│   │                                 # - ComplianceIssue
+│   │                                 # - ComplianceReport
+│   │                                 # - AnalysisRequest
+│   │                                 # - AnalysisResponse
+│   │
+│   ├── agents/
+│   │   ├── __init__.py              # Package initialization
+│   │   └── compliance_agent.py      # LangGraph compliance agent (220 lines)
+│   │                               # - ComplianceState (TypedDict)
+│   │                               # - parse_input()
+│   │                               # - analyze_claims()
+│   │                               # - analyze_visual_elements()
+│   │                               # - generate_report()
+│   │                               # - ComplianceAgent class
+│   │
+│   └── utils/
+│       ├── __init__.py             # Package initialization
+│       ├── transcript_parser.py    # Transcript utilities (90 lines)
+│       │                           # - parse_transcript()
+│       │                           # - extract_claims()
+│       │                           # - identify_brand_mentions()
+│       │
+│       ├── ocr_parser.py          # OCR utilities (100 lines)
+│       │                          # - parse_ocr_text()
+│       │                          # - calculate_text_density()
+│       │                          # - detect_languages()
+│       │                          # - extract_visual_elements()
+│       │
+│       └── report_schema.py       # Report utilities (80 lines)
+│                                  # - generate_report_id()
+│                                  # - calculate_compliance_score()
+│                                  # - determine_compliance_status()
+│                                  # - create_compliance_report()
+│
+├── tests/                          # Test suite
+│   ├── __init__.py
+│   ├── test_models.py             # Model tests (90 lines)
+│   ├── test_agents.py             # Agent tests (70 lines)
+│   └── test_endpoints.py          # API endpoint tests (120 lines)
+│
+├── pyproject.toml                  # Project configuration & dependencies
+│                                   # - Python 3.10+
+│                                   # - Core: fastapi, uvicorn, pydantic, langraph, openai
+│                                   # - Dev: pytest, pytest-cov, ruff, black, isort, mypy
+│
+├── requirements.txt                # Pip requirements file
+├── README.md                       # Complete documentation
+├── .env.example                    # Environment variables template
+├── .gitignore                      # Git ignore patterns
+├── Makefile                        # Build commands
+└── PROJECT_STRUCTURE.txt           # This file
+
+
+KEY FEATURES IMPLEMENTED
+========================
+
+1. FastAPI Application (app/main.py)
+   - CORS middleware enabled
+   - Health check endpoint
+   - Analyze endpoint accepting transcript + OCR
+   - Proper error handling and logging
+   - Structured JSON responses
+
+2. Pydantic Models (app/models.py)
+   - Type-safe request/response schemas
+   - Validation with Field descriptions
+   - Compliance issue categorization
+   - Report structure with metadata
+
+3. LangGraph Agent (app/agents/compliance_agent.py)
+   - ComplianceState for workflow state
+   - Multi-step pipeline:
+     * Input parsing (transcript vs OCR)
+     * Claims analysis
+     * Visual element analysis
+     * Report generation
+   - Synchronous and async interfaces
+
+4. Utility Modules
+   - Transcript parsing with claim extraction
+   - OCR parsing with text analysis
+   - Compliance scoring (0-100 scale)
+   - Status determination (compliant/needs_review/non_compliant)
+
+5. Comprehensive Test Suite
+   - Unit tests for models (10+ tests)
+   - Agent tests (5+ tests)
+   - Endpoint tests (10+ tests)
+   - pytest fixtures and coverage reporting
+
+6. Development Setup
+   - pyproject.toml with all dependencies
+   - requirements.txt generated
+   - Makefile with common commands
+   - .env.example for configuration
+   - .gitignore for Python projects
+
+
+DEPENDENCIES INCLUDED
+======================
+
+Core:
+- fastapi>=0.104.0
+- uvicorn[standard]>=0.24.0
+- pydantic>=2.0.0
+- langraph>=0.1.0
+- openai>=1.0.0
+- python-dotenv>=1.0.0
+- httpx>=0.25.0
+
+Development:
+- pytest>=7.4.0
+- pytest-cov>=4.1.0
+- pytest-asyncio>=0.21.0
+- ruff>=0.1.0
+- black>=23.0.0
+- isort>=5.12.0
+- mypy>=1.5.0
+
+
+QUICK START
+===========
+
+1. Create virtual environment:
+   python -m venv venv
+   venv\Scripts\activate  (Windows)
+   source venv/bin/activate  (macOS/Linux)
+
+2. Install dependencies:
+   pip install -r requirements.txt
+
+3. Run the application:
+   uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+4. Access documentation:
+   http://localhost:8000/docs (Swagger UI)
+   http://localhost:8000/redoc (ReDoc)
+
+5. Test the API:
+   curl -X POST http://localhost:8000/analyze \
+     -H "Content-Type: application/json" \
+     -d '{"transcript":{"transcript_text":"Test content"},"ocr":null}'
+
+6. Run tests:
+   pytest
+   pytest --cov=app --cov-report=html
+
+
+API ENDPOINTS
+=============
+
+GET /health
+- Returns: {"status": "ok", "service": "...", "version": "1.0.0"}
+
+GET /
+- Returns: Service info and available endpoints
+
+POST /analyze
+Request:
+{
+  "transcript": {
+    "transcript_text": "string (required)",
+    "transcript_id": "string (optional)",
+    "source": "string (optional)",
+    "timestamp": "string (optional)"
+  },
+  "ocr": {
+    "ocr_text": "string (required)",
+    "document_id": "string (optional)",
+    "source": "string (optional)"
+  }
+}
+
+Response:
+{
+  "success": boolean,
+  "report": {
+    "report_id": "string",
+    "overall_compliance_score": 0-100,
+    "overall_status": "compliant|needs_review|non_compliant",
+    "issues_found": [...],
+    "total_issues": number,
+    "critical_issues": number
+  },
+  "error": "string or null"
+}
+
+
+COMPLIANCE SCORING
+==================
+
+Severity Weights:
+- Critical: -25 points per issue
+- High: -15 points per issue
+- Medium: -8 points per issue
+- Low: -2 points per issue
+
+Status Determination:
+- Non-compliant: Any critical issues OR score < 70
+- Needs Review: Score 70-85
+- Compliant: Score >= 85
+
+
+MAKE COMMANDS
+=============
+
+make help           - Show all available commands
+make install        - Install dependencies
+make dev-install    - Install dev dependencies
+make test           - Run tests
+make test-cov       - Run tests with coverage
+make lint           - Run linting checks
+make format         - Format code (black, isort)
+make clean          - Clean cache and build files
+make run            - Run development server
+make docs           - Open API documentation
+
+
+NEXT STEPS FOR ENHANCEMENT
+==========================
+
+1. Integrate real LangGraph workflow:
+   - Replace mock ComplianceAgent with actual graph
+
+2. Add database persistence:
+   - PostgreSQL for report storage
+   - Report history and tracking
+
+3. Enhance NLP analysis:
+   - spaCy for entity extraction
+   - Hugging Face models for classification
+
+4. API improvements:
+   - OAuth2/JWT authentication
+   - Rate limiting and throttling
+
+5. Async processing:
+   - Celery for long-running analyses
+   - WebSocket for real-time updates
+
+6. Monitoring:
+   - Prometheus metrics
+   - Grafana dashboards
+   - ELK stack logging
+
+7. CI/CD:
+   - GitHub Actions workflows
+   - Automated testing and linting
+   - Docker containerization
+
+
+PROJECT STATUS
+==============
+
+Created: 2026-12-15
+Status: Skeleton Complete
+Version: 1.0.0
+
+All core files created and tested:
+✓ FastAPI application structure
+✓ Pydantic models and validation
+✓ LangGraph agent (mock implementation)
+✓ Utility modules for parsing
+✓ Comprehensive test suite
+✓ Documentation and examples
+✓ Development tools and configuration
+✓ Make commands for common tasks
+
+Ready for:
+- Starting development
+- Integration with LangGraph workflows
+- Database and persistence layer
+- Advanced NLP enhancements

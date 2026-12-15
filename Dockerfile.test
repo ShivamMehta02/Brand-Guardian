@@ -1,0 +1,29 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy project files
+COPY pyproject.toml requirements.txt README.md ./
+COPY app/ ./app/
+COPY tests/ ./tests/
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -e . && \
+    pip install --no-cache-dir pytest pytest-cov pytest-mock ruff httpx
+
+# Set environment variables for tests (dummy values)
+ENV OPENAI_API_KEY=test-key
+ENV AZURE_OPENAI_ENDPOINT=https://test.openai.azure.com/
+ENV AZURE_OPENAI_API_KEY=test-key
+ENV AZURE_SEARCH_ENDPOINT=https://test.search.azure.com/
+ENV AZURE_SEARCH_KEY=test-key
+ENV LANGSMITH_API_KEY=test-key
+ENV APPINSIGHTS_INSTRUMENTATION_KEY=test-key
+
+# Default command: run pytest
+CMD ["pytest", "tests/", "-v", "--cov=app", "--cov-report=term-missing"]

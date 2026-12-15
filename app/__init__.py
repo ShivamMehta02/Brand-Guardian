@@ -1,0 +1,1 @@
+"""Brand Guardian compliance system."""
